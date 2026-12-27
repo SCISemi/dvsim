@@ -20,6 +20,12 @@ def run_cmd(cmd: str) -> str:
     """
     (status, output) = subprocess.getstatusoutput(cmd)
     if status:
+        log.error(
+            "Configuration command failed (exit status %d): %s\n%s",
+            status,
+            cmd,
+            output or "The command produced no output.",
+        )
         sys.exit(status)
 
     return output

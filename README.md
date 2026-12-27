@@ -83,6 +83,12 @@ specific log. A failed or killed scheduler job also gives DVSim a non-zero exit
 status, even when no report file was produced. Successful jobs retain their
 existing reporting.
 
+A command evaluated while loading configuration, through `{eval_cmd}`, runs
+before a scheduler job or job log exists. If it fails, DVSim prints the command,
+its exit status and its captured output to stderr before exiting. This includes
+errors from helpers used to resolve core names and paths. Successful commands
+continue to supply their output as configuration values without extra logging.
+
 #### Querying configuration from external builds
 
 Use `--print-config NAME` to obtain a configuration value without launching build
