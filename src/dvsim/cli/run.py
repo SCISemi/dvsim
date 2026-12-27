@@ -565,7 +565,9 @@ def parse_args(argv: list[str] | None = None):
         default=[],
         metavar="MODE",
         help=(
-            "The options for each build_mode in this list are applied to all build and run targets."
+            "For simulation, apply these modes' options to all build and run targets. "
+            "For one-shot flows (synthesis, lint and formal), select these configured builds; "
+            "without this option, build all configured modes."
         ),
     )
 

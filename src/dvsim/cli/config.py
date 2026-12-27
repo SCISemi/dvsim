@@ -65,7 +65,7 @@ def _records(cfg: FlowCfg, name: str) -> list[dict]:
             raise ValueError("No builds matched --items; select a test or regression.")
         builds = [CompileSim(mode, cfg) for mode in cfg.build_list]
     else:
-        # One-shot flows build every configured mode rather than selecting tests.
+        # One-shot flows have already applied any explicit --build-modes selection.
         builds = [CompileOneShot(mode, cfg) for mode in cfg.build_modes]
         if not builds:
             raise ValueError("No build modes are configured.")
@@ -110,8 +110,9 @@ def print_config(cfg: FlowCfg, name: str) -> None:
     if len(records) != 1:
         if isinstance(cfg.cfgs[0], OneShotCfg):
             raise ValueError(
-                "A named query requires exactly one configured build mode. "
-                "Use --print-config without a name to inspect all build modes."
+                "A named query requires exactly one selected build mode. "
+                "Use --build-modes MODE to select one, or --print-config without a name "
+                "to inspect all selected build modes."
             )
         raise ValueError("Select --items matching exactly one build mode for a named query.")
     value = records[0]["config"][name]

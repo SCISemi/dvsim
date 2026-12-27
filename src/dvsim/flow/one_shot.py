@@ -144,6 +144,20 @@ class OneShotCfg(FlowCfg):
 
         self.build_modes = BuildMode.create_modes(mode_dicts)
 
+        # Resolve inherited mode options before selecting the requested builds.
+        # Use the same list for deployment, reports and configuration queries.
+        if self.args.build_modes:
+            available = {mode.name: mode for mode in self.build_modes}
+            requested = list(dict.fromkeys(self.args.build_modes))
+            unknown = [name for name in requested if name not in available]
+            if unknown:
+                msg = (
+                    f"Unknown one-shot build mode(s): {', '.join(unknown)}. "
+                    f"Available modes: {', '.join(available)}"
+                )
+                raise ValueError(msg)
+            self.build_modes = [available[name] for name in requested]
+
         # Extend all of the build modes (that are being built) with the global build_opts.
         for build_mode in self.build_modes:
             build_mode.build_opts.extend(self.build_opts)

@@ -171,6 +171,86 @@ def test_one_shot_multiple_builds(one_shot_cli, capsys):
     assert records[0]["config"]["sv_flist_gen_dir"] != records[1]["config"]["sv_flist_gen_dir"]
 
 
+@pytest.mark.parametrize("selection", ["default", "alternate"])
+def test_one_shot_selected_mode(one_shot_cli, capsys, selection):
+    """Named queries and full JSON resolve the explicitly selected one-shot build."""
+    args, config, cfg_path, scratch = one_shot_cli
+    config["build_modes"] = [{"name": "alternate", "build_opts": ["ALT"]}]
+    cfg_path.write_text(json.dumps(config))
+    selected = [*args, "--build-modes", selection]
+    main([*selected, "--print-config", "sv_flist_gen_dir"])
+    assert capsys.readouterr().out == (
+        f"{scratch}/test/example/jaspergold/build/{selection}/example/syn-vcs\n"
+    )
+    main([*selected, "--print-config", "build_mode"])
+    assert capsys.readouterr().out == selection + "\n"
+    main([*selected, "--print-config"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["build_mode"] == selection
+    assert data["build_opts"] == (["ALT"] if selection == "alternate" else [])
+
+
+def test_one_shot_multiple_selected_modes(one_shot_cli, capsys):
+    """Multiple selections remain explicit, ordered and unambiguous in full JSON."""
+    args, config, cfg_path, _ = one_shot_cli
+    config["build_modes"] = [{"name": "alternate"}]
+    cfg_path.write_text(json.dumps(config))
+    selected = [*args, "-bm", "alternate", "default", "alternate"]
+    main([*selected, "--print-config"])
+    records = json.loads(capsys.readouterr().out)
+    assert [record["build_mode"] for record in records] == ["alternate", "default"]
+    with pytest.raises(SystemExit) as error:
+        main([*selected, "--print-config", "sv_flist_gen_dir"])
+    assert error.value.code == 1
+    assert capsys.readouterr().out == ""
+
+
+def test_one_shot_unknown_mode(one_shot_cli, capsys):
+    """A misspelled mode must fail instead of silently selecting another build."""
+    args, _, _, _ = one_shot_cli
+    with pytest.raises(SystemExit) as error:
+        main([*args, "--build-modes", "missing", "--print-config", "scratch_path"])
+    assert error.value.code == 1
+    assert capsys.readouterr().out == ""
+
+
+def test_one_shot_selected_mode_keeps_inherited_options(one_shot_cli, capsys):
+    """Unselected parent modes still contribute inherited build options."""
+    args, config, cfg_path, _ = one_shot_cli
+    config["build_modes"] = [
+        {"name": "support", "build_opts": ["SUPPORT"]},
+        {"name": "alternate", "en_build_modes": ["support"], "build_opts": ["ALT"]},
+    ]
+    cfg_path.write_text(json.dumps(config))
+    main([*args, "--build-modes", "alternate", "--print-config"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["build_mode"] == "alternate"
+    assert "ALT" in data["build_opts"]
+    assert "SUPPORT" in data["build_opts"]
+
+
+def test_one_shot_deployment_uses_selected_mode(one_shot_cli, monkeypatch):
+    """Normal deployment prepares the same selected build as a config query."""
+    args, config, cfg_path, _ = one_shot_cli
+    config["build_modes"] = [{"name": "alternate"}]
+    cfg_path.write_text(json.dumps(config))
+    configs = []
+    monkeypatch.setattr("dvsim.cli.run.print_config", lambda cfg, _name: configs.append(cfg))
+    main([*args, "--build-modes", "alternate", "--print-config"])
+    cfg = configs[0].cfgs[0]
+    cfg._create_deploy_objects()  # noqa: SLF001
+    assert [build.build_mode for build in cfg.builds] == ["alternate"]
+
+
+def test_simulation_build_mode_options_are_unchanged(config_cli, capsys):
+    """Simulation mode options still augment a test instead of replacing its build mode."""
+    args, _, _, _ = config_cli
+    main([*args, "--build-modes", "alternate", "--print-config", "build_mode"])
+    assert capsys.readouterr().out == "default\n"
+    main([*args, "--build-modes", "alternate", "--print-config", "build_opts"])
+    assert "ALT" in json.loads(capsys.readouterr().out)
+
+
 @pytest.mark.parametrize(
     "extra",
     [

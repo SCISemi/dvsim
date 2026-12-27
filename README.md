@@ -99,11 +99,26 @@ pass `--items` to select different tests or regressions and resolve their build
 modes, options and paths. Pass an empty `--items` option to inspect configuration
 without selecting a build (for example, `dvsim config.hjson --items --print-config`).
 Build context is resolved using the normal build preparation code, without
-executing jobs. One-shot flows such as superlint, synthesis and formal resolve
-all configured build modes using their normal build preparation code. Named
-queries require one configuration and one build; use
-`--select-cfgs` for primary configuration files. When multiple configurations or
-builds are selected, full JSON output is an array of records with `configuration`,
+executing jobs. One-shot flows such as superlint, synthesis and formal use all
+configured build modes by default. Supply `--build-modes MODE` (or `-bm MODE`)
+to select one, or list several names to select several builds. This selection
+applies to normal runs and configuration queries. Modes are fully resolved,
+including inherited options, before selection; duplicate selections run once.
+Unknown mode names are errors. Simulation retains its existing behaviour:
+`--build-modes` applies additional mode options to the selected tests.
+
+For example, with `default` and `gf22fdx` configured:
+
+```sh
+dvsim path/to/config.hjson --build-modes gf22fdx --print-config sv_flist_gen_dir
+dvsim path/to/config.hjson --build-modes gf22fdx --print-config
+```
+
+The first command prints that build's directory. The second prints its resolved
+configuration as JSON. Named queries require one configuration and one selected
+build; use `--select-cfgs` for primary configuration files. When multiple
+configurations or builds are selected, full JSON output is an array of records
+with `configuration`,
 optional `build_mode`, and `config` fields. Run-dependent values such as test seeds
 cannot be queried as resolved values.
 
