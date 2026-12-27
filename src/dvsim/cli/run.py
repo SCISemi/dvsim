@@ -36,6 +36,7 @@ from dvsim.flow.factory import make_cfg
 from dvsim.instrumentation.factory import InstrumentationFactory
 from dvsim.instrumentation.runtime import set_instrumentation
 from dvsim.job.deploy import RunTest
+from dvsim.job.status import JobStatus
 from dvsim.launcher.base import Launcher
 from dvsim.launcher.lsf import LsfLauncher
 from dvsim.launcher.nc import NcLauncher
@@ -1071,7 +1072,9 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(1)
 
     # Exit with non-zero status if there were errors or failures.
-    if cfg.has_errors():
+    if cfg.has_errors() or any(
+        result.status in (JobStatus.FAILED, JobStatus.KILLED) for result in results
+    ):
         log.error("Errors were encountered in this run.")
         sys.exit(1)
 

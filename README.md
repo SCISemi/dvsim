@@ -72,6 +72,17 @@ From there you can run the `dvsim` tool.
 
 For further information on how to use DVsim with OpenTitan see [Getting Started](https://opentitan.org/book/doc/getting_started/index.html)
 
+#### Diagnosing failed jobs
+
+When a job fails or is killed, DVSim prints its failure reason, up to ten lines
+of the diagnostic context selected from its captured output, and the full job
+log pathname. This also applies when input preparation fails before the tool
+can produce its results file. Open the printed job log for the complete output.
+Commands may include their own stage-log path in a diagnostic to identify a more
+specific log. A failed or killed scheduler job also gives DVSim a non-zero exit
+status, even when no report file was produced. Successful jobs retain their
+existing reporting.
+
 #### Querying configuration from external builds
 
 Use `--print-config NAME` to obtain a configuration value without launching build

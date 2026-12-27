@@ -19,12 +19,13 @@ from typing import Any
 import pytest
 from hamcrest import assert_that, calling, empty, equal_to, only_contains, raises
 
-from dvsim.job.data import CompletedJobStatus, JobSpec, WorkspaceConfig
+from dvsim.job.data import CompletedJobStatus, JobSpec, JobStatusInfo, WorkspaceConfig
 from dvsim.job.status import JobStatus
 from dvsim.launcher.base import ErrorMessage, Launcher, LauncherBusyError, LauncherError
+from dvsim.logging import log
 from dvsim.report.data import IPMeta, ToolMeta
 from dvsim.runtime.legacy import LegacyLauncherAdapter
-from dvsim.scheduler.core import Scheduler
+from dvsim.scheduler.core import JobRecord, Scheduler
 from dvsim.scheduler.resources import ResourceManager, StaticResourceProvider
 
 __all__ = ()
@@ -1037,3 +1038,58 @@ class TestSignals:
             proc.join()
             pytest.fail("Scheduler hung and was terminated")
         assert_that(proc.exitcode, equal_to(0))
+
+
+@pytest.mark.parametrize("status", [JobStatus.FAILED, JobStatus.KILLED])
+def test_terminal_failure_prints_reason_context_and_log_path(
+    fxt: Fxt,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    status: JobStatus,
+) -> None:
+    """Failures surface diagnostics even when no tool results file was produced."""
+    monkeypatch.setattr(log, "propagate", True)
+    spec = job_spec_factory(fxt.tmp_path)
+    scheduler = Scheduler([spec], fxt.backends, MOCK_BACKEND)
+    record = JobRecord(spec, MOCK_BACKEND, status=JobStatus.RUNNING)
+    info = JobStatusInfo(
+        message="[FuseSoC] ERROR: unresolved dependency",
+        context=[f"diagnostic {index}\n" for index in range(30)],
+    )
+    scheduler._change_job_status(record, status, info)  # noqa: SLF001
+    assert info.message in caplog.text
+    assert "diagnostic 9" in caplog.text
+    assert "diagnostic 10" not in caplog.text
+    assert "Further diagnostic context omitted" in caplog.text
+    assert f"Job log: {spec.log_path}" in caplog.text
+    caplog.clear()
+    scheduler._change_job_status(record, status, info)  # noqa: SLF001
+    assert not caplog.records
+
+
+def test_failure_without_context_still_identifies_log(
+    fxt: Fxt, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A missing failure reason must not prevent the job log being reported."""
+    monkeypatch.setattr(log, "propagate", True)
+    spec = job_spec_factory(fxt.tmp_path)
+    scheduler = Scheduler([spec], fxt.backends, MOCK_BACKEND)
+    record = JobRecord(spec, MOCK_BACKEND, status=JobStatus.RUNNING)
+    scheduler._change_job_status(record, JobStatus.FAILED)  # noqa: SLF001
+    assert f"Job log: {spec.log_path}" in caplog.text
+
+
+@pytest.mark.parametrize("status", [JobStatus.RUNNING, JobStatus.PASSED])
+def test_success_does_not_print_failure_diagnostics(
+    fxt: Fxt,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    status: JobStatus,
+) -> None:
+    """Successful jobs retain their existing quiet reporting."""
+    monkeypatch.setattr(log, "propagate", True)
+    spec = job_spec_factory(fxt.tmp_path)
+    scheduler = Scheduler([spec], fxt.backends, MOCK_BACKEND)
+    record = JobRecord(spec, MOCK_BACKEND)
+    scheduler._change_job_status(record, status)  # noqa: SLF001
+    assert "Job log:" not in caplog.text

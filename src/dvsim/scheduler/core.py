@@ -32,6 +32,9 @@ __all__ = (
 )
 
 
+MAX_FAILURE_CONTEXT_LINES = 10
+
+
 @dataclass
 class JobRecord:
     """Mutable runtime representation of a scheduled job, used in the scheduler."""
@@ -277,6 +280,17 @@ class Scheduler:
                 new_status.name.capitalize(),
                 job.spec.full_name,
             )
+
+        if new_status in (JobStatus.FAILED, JobStatus.KILLED):
+            details = [info.message] if info is not None else []
+            if info is not None and info.context:
+                details.extend(
+                    line.rstrip("\r\n") for line in info.context[:MAX_FAILURE_CONTEXT_LINES]
+                )
+                if len(info.context) > MAX_FAILURE_CONTEXT_LINES:
+                    details.append("Further diagnostic context omitted; see the job log.")
+            details.append(f"Job log: {job.spec.log_path}")
+            log.error("[%s] %s", job.spec.full_name, "\n".join(details))
 
         for cb in self._on_job_status_change:
             cb(job.spec, old_status, new_status)
