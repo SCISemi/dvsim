@@ -27,6 +27,7 @@ from dvsim.job.status import JobStatus
 from dvsim.job.time import JobTime
 from dvsim.logging import log
 from dvsim.runtime.backend import RuntimeBackend
+from dvsim.runtime.console import ColourStripper
 from dvsim.runtime.data import JobCompletionEvent, JobHandle
 
 
@@ -181,6 +182,7 @@ class LocalRuntimeBackend(RuntimeBackend):
                     os.close(pts)
 
                     # Read out data from stdout/stderr and tee it to the log file until EOF reached.
+                    colour_stripper = ColourStripper()
                     while True:
                         chunk = None
                         try:
@@ -194,9 +196,15 @@ class LocalRuntimeBackend(RuntimeBackend):
                         if chunk is not None:
                             sys.stdout.buffer.write(chunk)
                             sys.stdout.buffer.flush()
-                            log_file.write(chunk.decode(encoding="utf-8", errors="surrogateescape"))
+                            log_file.write(
+                                colour_stripper.feed(
+                                    chunk.decode(encoding="utf-8", errors="surrogateescape")
+                                )
+                            )
                             log_file.flush()
 
+                    log_file.write(colour_stripper.finish())
+                    log_file.flush()
                     exit_code = proc.wait()
                 finally:
                     # Restore old terminal settings after all pending output is written (TCSADRAIN)

@@ -89,6 +89,15 @@ its exit status and its captured output to stderr before exiting. This includes
 errors from helpers used to resolve core names and paths. Successful commands
 continue to supply their output as configuration values without extra logging.
 
+#### Coloured interactive output
+
+Interactive local jobs retain command colour on screen. Their saved job logs
+remove ANSI colour and emphasis sequences, including sequences split across
+terminal reads, so failure-pattern matching sees plain text. Other terminal
+controls retain their existing behaviour. DVSim does not assign severities to
+tool messages; the command or flow chooses its highlighting. Flows that honour
+`NO_COLOR` can disable it with `env NO_COLOR=1 dvsim ...`.
+
 #### Querying configuration from external builds
 
 Use `--print-config NAME` to obtain a configuration value without launching build
